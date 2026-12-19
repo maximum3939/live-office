@@ -260,7 +260,7 @@ if (LIVE) {
 }
 const $ = id => document.getElementById(id);
 function uiColor(hex){ if (theme!=="day") return hex; if (!hex || !hex.startsWith("#")) return hex; const n=parseInt(hex.slice(1),16); const l=(0.299*(n>>16)+0.587*((n>>8)&255)+0.114*(n&255))/255; return l>0.62 ? shade(hex,0.62) : hex; }
-function esc(s){ return String(s==null?"":s).replace(/[&<>"]/g, c=>({"&":"&","<":"<",">":">",'"':"""}[c])); }
+function esc(s){ return String(s==null?"":s).replace(/[&<>"]/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"""}[c])); }
 function areaOf(name){
   const s = state[name];
   if (onBreak(name) && isResting(s.status)) return REST_ZONE;
