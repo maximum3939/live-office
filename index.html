@@ -128,9 +128,8 @@ const DESKS = {
   "サイト巡回ボット":[12.2,3.9], "Grok Usage Report":[15.0,4.2],
   "開発アシスタント":[12.3,14.0], "Dr.EggBot":[15.2,14.4]
 };
-const REST = {
-  "Grok Usage Report":[3.6,3.3], "投資レポート":[2.2,5.2], "Dr.EggBot":[4.8,5.4]
-};
+// Coffee & Lounge の休憩席（同時に最大2体まで）
+const REST_SEATS = [[2.2,5.2], [4.6,3.4]];
 const DEMO_INIT = {
   "初音ミク":["working","セカイのライブ演出を調整中"],
   "スケジュール管理":["working","来週の予定をカレンダーに整理中"],
@@ -138,7 +137,7 @@ const DEMO_INIT = {
   "投資レポート":["done","日次レポートを作成完了"],
   "投資メール送信":["waiting_user","承認待ち：メール送信確認"],
   "サイト巡回ボット":["working","登録サイトの更新をチェック中"],
-  "Grok Usage Report":["idle","コーヒー休憩中"],
+  "Grok Usage Report":["idle","次の集計まで待機中"],
   "開発アシスタント":["working","動画のタイムラインを編集中"],
   "Dr.EggBot":["error","エラー：設定ファイルを確認中"]
 };
@@ -147,9 +146,9 @@ const DEMO_EVENTS = [
   ["投資レポート","working","明日の決算カレンダーを整理中"],
   ["サイト巡回ボット","done","巡回完了：新着3件を検出"],
   ["Dr.EggBot","working","体調メモの整理を再開"],
-  ["開発アシスタント","done","書き出し完了・ラウンジへ"],
+  ["開発アシスタント","done","書き出し完了"],
   ["投資メール送信","working","レポートメールを送信中"],
-  ["Grok Usage Report","idle","コーヒー休憩中"],
+  ["Grok Usage Report","idle","次の集計まで待機中"],
   ["サイト巡回ボット","working","次の巡回ルートを確認中"]
 ];
 const params = new URLSearchParams(location.search);
@@ -160,15 +159,50 @@ const state = {};
 const activity = [];
 let usage = null;
 let looks = {}, groups = {};
-function restSpot(name){
-  if (REST[name]) return REST[name];
-  const i = BOTS.findIndex(b=>b.name===name);
-  return [1.4 + (i%3)*1.7, 2.0 + Math.floor(i/3)*1.6];
-}
+/* ---- 休憩ローテーション（ブラウザ側だけで動く） ----
+   基本は全員が自分の所定エリアのデスクに留まる。
+   idle / done のボットの中から、同時に最大1〜2体だけを選んで Coffee & Lounge へ行かせ、
+   しばらくしたら所定エリアへ戻して入れ替える。 */
+const REST_ZONE = "Coffee & Lounge";
+const breakers = {};      // name -> 席番号
+function isResting(st){ return st==="idle" || st==="done"; }
+function onBreak(name){ return breakers[name] !== undefined; }
 function targetFor(b){
   const s = state[b.name];
-  if (s.status==="idle" || s.status==="done") return restSpot(b.name);
+  if (onBreak(b.name) && isResting(s.status)) return REST_SEATS[breakers[b.name] % REST_SEATS.length];
   return DESKS[b.name] || [9,9];
+}
+function applyTargets(){
+  BOTS.forEach(b=>{ const t = targetFor(b); state[b.name].tx = t[0]; state[b.name].ty = t[1]; });
+}
+function freeSeat(){
+  const used = new Set(Object.values(breakers));
+  for (let i=0;i<REST_SEATS.length;i++) if (!used.has(i)) return i;
+  return 0;
+}
+function rotateBreaks(){
+  // 休憩できなくなった（作業中・承認待ち・エラー）ボットは休憩を終了
+  Object.keys(breakers).forEach(n=>{ if (!state[n] || !isResting(state[n].status)) delete breakers[n]; });
+  const cand = BOTS.filter(b=>isResting(state[b.name].status)).map(b=>b.name);
+  const cap = cand.length >= 3 ? 2 : cand.length >= 1 ? 1 : 0;
+  // 上限を超えていれば戻す。ほかに候補がいれば、休憩中の1体を戻して入れ替える
+  let cur = Object.keys(breakers);
+  while (cur.length > cap){ delete breakers[cur.pop()]; }
+  if (cur.length > 0 && cand.length > cur.length && Math.random() < 0.75){
+    delete breakers[cur[Math.floor(Math.random()*cur.length)]];
+  }
+  cur = Object.keys(breakers);
+  const pool = cand.filter(n=>!onBreak(n));
+  while (cur.length < cap && pool.length){
+    const n = pool.splice(Math.floor(Math.random()*pool.length),1)[0];
+    breakers[n] = freeSeat(); cur.push(n);
+  }
+  applyTargets();
+  renderPanels();
+}
+function scheduleBreaks(first){
+  const wait = first ? 6000 : 15000 + Math.random()*10000; // 初回6秒後、以後15〜25秒ごとに入れ替え
+  setTimeout(()=>{ rotateBreaks(); scheduleBreaks(false); }, wait);
 }
 function initBots(){
   BOTS.forEach((b,i)=>{
@@ -191,6 +225,7 @@ function setStatus(name, status, step){
   const changed = s.status !== status || s.step !== step;
   if (STATUS[status]) s.status = status;
   if (typeof step === "string") s.step = step;
+  if (!isResting(s.status) && onBreak(name)) delete breakers[name]; // 休憩を即終了してデスクへ戻る
   const t = targetFor(byName[name]); s.tx = t[0]; s.ty = t[1];
   if (changed) {
     activity.unshift({t: nowHM(), who:name, color:byName[name].color, st:s.status, text:s.step});
@@ -202,7 +237,7 @@ if (!LIVE) {
   const seed = [["23:41","投資リサーチ","working","毎朝の米国市場を集計中"],["23:38","開発アシスタント","working","動画のタイムラインを編集中"],
     ["23:35","投資メール送信","waiting_user","承認待ち：メール送信確認"],["23:31","Dr.EggBot","error","エラー：設定ファイルを確認中"],
     ["23:27","投資レポート","done","日次レポートを作成完了"],["23:20","初音ミク","working","セカイのライブ演出を調整中"],
-    ["23:12","Grok Usage Report","idle","コーヒー休憩中"],["23:05","サイト巡回ボット","working","登録サイトの更新をチェック中"]];
+    ["23:12","Grok Usage Report","idle","次の集計まで待機中"],["23:05","サイト巡回ボット","working","登録サイトの更新をチェック中"]];
   seed.forEach(([t,who,st,text])=>activity.push({t,who,color:byName[who].color,st,text}));
   usage = {total: 18, demo:true, bots:{"初音ミク":6.2,"投資リサーチ":3.1,"投資レポート":1.8,"投資メール送信":1.2,"サイト巡回ボット":2.0,"スケジュール管理":1.1,"開発アシスタント":1.4,"Grok Usage Report":1.2}};
   let k = 0;
@@ -225,10 +260,10 @@ if (LIVE) {
 }
 const $ = id => document.getElementById(id);
 function uiColor(hex){ if (theme!=="day") return hex; if (!hex || !hex.startsWith("#")) return hex; const n=parseInt(hex.slice(1),16); const l=(0.299*(n>>16)+0.587*((n>>8)&255)+0.114*(n&255))/255; return l>0.62 ? shade(hex,0.62) : hex; }
-function esc(s){ return String(s==null?"":s).replace(/[&<>"]/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+function esc(s){ return String(s==null?"":s).replace(/[&<>"]/g, c=>({"&":"&","<":"<",">":">",'"':"""}[c])); }
 function areaOf(name){
   const s = state[name];
-  if (s.status==="idle" || s.status==="done") return "Coffee & Lounge";
+  if (onBreak(name) && isResting(s.status)) return REST_ZONE;
   return groups[name] && AREAS[groups[name]] ? groups[name] : byName[name].home;
 }
 function renderPanels(){
@@ -259,6 +294,7 @@ function applyTheme(){
 }
 document.querySelectorAll("#theme button").forEach(b=>b.onclick=()=>{ theme=b.dataset.t; applyTheme(); });
 applyTheme(); renderPanels();
+scheduleBreaks(true);
 function tickClock(){ $("clock").textContent = new Date().toLocaleTimeString("ja-JP",{hour:"2-digit",minute:"2-digit",timeZone:"Asia/Tokyo"}) + " JST"; }
 setInterval(tickClock, 1000); tickClock();
 /* ===================== Canvas ===================== */
@@ -561,7 +597,9 @@ function drawOrb(b, t){
   const s = state[b.name];
   const R = SC * (b.big ? 0.52 : 0.40);
   const moving = Math.hypot(s.tx-s.x, s.ty-s.y) > 0.03;
-  const bob = Math.sin(t*2.2 + s.bob) * R*0.12 + (moving ? Math.abs(Math.sin(t*9+s.bob))*R*0.25 : 0);
+  const calm = isResting(s.status);
+  const bob = calm ? Math.sin(t*1.1 + s.bob) * R*0.07
+                   : Math.sin(t*2.2 + s.bob) * R*0.12 + (moving ? Math.abs(Math.sin(t*9+s.bob))*R*0.25 : 0);
   const g0 = P(s.x, s.y, 0.0);
   const c = [g0[0], g0[1] - R*1.25 - bob - (b.big?SC*0.35:0)];
   ctx.fillStyle = day?"rgba(20,40,60,.22)":"rgba(0,0,0,.45)"; ctx.beginPath(); ctx.ellipse(g0[0], g0[1], R*1.05, R*0.42, 0, 0, 6.2832); ctx.fill();
@@ -569,19 +607,21 @@ function drawOrb(b, t){
   let ring = null;
   if (st==="waiting_user") ring = ["#FFA726", 0.45+0.55*Math.abs(Math.sin(t*4))];
   else if (st==="error") ring = ["#FF4D5E", 0.5+0.5*Math.abs(Math.sin(t*6))];
-  else if (st==="working") ring = [b.color, 0.55];
+  else if (st==="working") ring = [b.color, 0.8+0.2*Math.abs(Math.sin(t*3))];
   if (b.big) {
     ctx.save(); ctx.shadowColor=MIKU; ctx.shadowBlur=16;
     for (let k=0;k<2;k++){ ctx.beginPath(); const rad=R*(1.7+k*0.45); ctx.ellipse(g0[0], g0[1]-k*2, rad, rad*0.45, 0, 0, 6.2832); ctx.strokeStyle=rgba(k? "#F15BB5":MIKU, 0.9); ctx.lineWidth=1.8; ctx.stroke(); }
     ctx.restore();
   }
-  if (ring){ glowDot([g0[0],g0[1]], R*2.6, ring[0], ring[1]); ctx.save(); ctx.beginPath(); ctx.ellipse(g0[0],g0[1],R*1.6,R*0.7,0,0,6.2832); ctx.strokeStyle=rgba(ring[0],ring[1]); ctx.lineWidth=2; ctx.stroke(); ctx.restore(); }
-  else glowDot([g0[0],g0[1]], R*2.0, b.color, 0.35);
+  if (ring){ glowDot([g0[0],g0[1]], R*(st==="working"?3.4:2.6), ring[0], ring[1]); ctx.save(); ctx.beginPath(); ctx.ellipse(g0[0],g0[1],R*1.6,R*0.7,0,0,6.2832); ctx.strokeStyle=rgba(ring[0],ring[1]); ctx.lineWidth=2; ctx.stroke(); ctx.restore(); }
+  else glowDot([g0[0],g0[1]], R*2.0, b.color, calm?0.18:0.35);
+  ctx.save(); if (calm) ctx.globalAlpha = 0.82;
   const col = (looks[b.name] && looks[b.name].color && /^#[0-9a-f]{6}$/i.test(looks[b.name].color)) ? looks[b.name].color : b.color;
   const grd = ctx.createRadialGradient(c[0]-R*0.35, c[1]-R*0.4, R*0.1, c[0], c[1], R*1.05);
   grd.addColorStop(0, "#ffffff"); grd.addColorStop(0.18, shade(col,1.15)); grd.addColorStop(0.7, col); grd.addColorStop(1, shade(col,0.45));
   ctx.save(); ctx.shadowColor = col; ctx.shadowBlur = day?6:16;
   ctx.fillStyle = grd; ctx.beginPath(); ctx.arc(c[0], c[1], R, 0, 6.2832); ctx.fill(); ctx.restore();
+  ctx.restore();
   ctx.fillStyle = "rgba(255,255,255,.55)"; ctx.beginPath(); ctx.ellipse(c[0]-R*0.38, c[1]-R*0.45, R*0.22, R*0.12, -0.6, 0, 6.2832); ctx.fill();
   const blink = (Math.sin(t*0.9 + s.bob*3) > 0.97) ? 0.15 : 1;
   const er = R*0.11;
@@ -660,7 +700,10 @@ function drawBubble(it){
   if (it.y + h < ay - 2){ line([bx, it.y+h], [ax, ay], rgba(border,.75), 1); }
   ctx.save(); ctx.shadowColor = "rgba(0,0,0,.5)"; ctx.shadowBlur = 8;
   rr(it.x, it.y, w, h, 9); ctx.fillStyle = bg; ctx.fill(); ctx.restore();
-  rr(it.x, it.y, w, h, 9); ctx.strokeStyle = rgba(border, .9); ctx.lineWidth = 1.3; ctx.stroke();
+  const working = s.status === "working", resting = isResting(s.status);
+  ctx.save(); if (working){ ctx.shadowColor = border; ctx.shadowBlur = 12; }
+  if (resting) ctx.globalAlpha = 0.8;
+  rr(it.x, it.y, w, h, 9); ctx.strokeStyle = rgba(border, working ? 1 : .9); ctx.lineWidth = working ? 2.2 : 1.3; ctx.stroke(); ctx.restore();
   ctx.save(); rr(it.x, it.y, w, h, 9); ctx.clip(); ctx.fillStyle = b.color; ctx.fillRect(it.x, it.y, 3.5, h); ctx.restore();
   ctx.textAlign="left"; ctx.textBaseline="middle";
   ctx.font = "700 "+(12*BS)+"px "+FONT; ctx.fillStyle = day?"#13202b":"#f1f6f8"; ctx.fillText(b.name, it.x+10*BS, it.y+12*BS);
