@@ -1,0 +1,722 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#05070d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="ライブオフィス">
+<title>マスターのライブオフィス</title>
+<style>
+  :root{
+    --bg:#05070d; --panel:rgba(12,17,30,.82); --line:rgba(57,197,187,.22);
+    --text:#e8f1f5; --muted:#8b9aab; --miku:#39C5BB; --font:"Noto Sans CJK JP","Noto Sans JP","Hiragino Sans","Yu Gothic",sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font-family:var(--font);overflow:hidden}
+  body{display:grid;grid-template-rows:52px 1fr 150px;grid-template-columns:190px 1fr 262px;gap:8px;padding:8px}
+  body.day{--bg:#dfe9ee;--panel:rgba(255,255,255,.85);--text:#13202b;--muted:#5c6b78;--line:rgba(57,197,187,.45)}
+  header{grid-column:1/4;display:flex;align-items:center;gap:14px;padding:0 14px;background:var(--panel);border:1px solid var(--line);border-radius:12px}
+  .logo{display:flex;align-items:center;gap:10px;font-weight:700;font-size:17px;letter-spacing:.5px}
+  .logo .orb{width:22px;height:22px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#bff7f2,#39C5BB 45%,#177c76);box-shadow:0 0 12px #39C5BB}
+  .badge{font-size:11px;font-weight:700;padding:3px 9px;border-radius:999px;letter-spacing:1px}
+  .badge.demo{background:rgba(241,91,181,.18);color:#ff8ad0;border:1px solid rgba(241,91,181,.6)}
+  .badge.live{background:rgba(46,196,120,.18);color:#4ee08f;border:1px solid rgba(46,196,120,.6)}
+  .clock{color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums}
+  .spacer{flex:1}
+  .seg{display:flex;border:1px solid var(--line);border-radius:9px;overflow:hidden}
+  .seg button{background:transparent;border:0;color:var(--muted);font:inherit;font-size:12px;padding:5px 12px;cursor:pointer}
+  .seg button.on{background:rgba(57,197,187,.22);color:var(--text)}
+  .legend{display:flex;gap:12px;font-size:12px;color:var(--muted)}
+  .legend i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;vertical-align:1px}
+  aside{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px;overflow:hidden}
+  h2{margin:0 0 10px;font-size:11px;letter-spacing:1.5px;color:var(--muted);text-transform:uppercase;font-weight:700;display:flex;justify-content:space-between}
+  .area{padding:8px 6px;border-radius:9px;margin-bottom:4px}
+  .area .row{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600}
+  .area .sw{width:10px;height:10px;border-radius:3px;box-shadow:0 0 8px currentColor}
+  .area .n{margin-left:auto;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+  .area .sub{font-size:11px;color:var(--muted);margin:3px 0 0 18px}
+  .area .dots{display:flex;gap:4px;margin:5px 0 0 18px}
+  .area .dots b{width:9px;height:9px;border-radius:50%}
+  main{position:relative;border-radius:12px;overflow:hidden;border:1px solid var(--line);background:#05070d}
+  canvas{display:block;width:100%;height:100%}
+  .bot{display:flex;gap:8px;padding:6px 4px;border-bottom:1px solid rgba(255,255,255,.05);align-items:flex-start}
+  .bot .d{width:11px;height:11px;border-radius:50%;margin-top:4px;flex:none}
+  .bot .nm{font-size:13px;flex-wrap:wrap;font-weight:600;line-height:1.25;display:flex;align-items:center;gap:6px}
+  .bot .st{font-size:10px;padding:1px 6px;border-radius:999px;font-weight:700}
+  .bot .sp{font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:200px}
+  footer{grid-column:1/4;display:grid;grid-template-columns:1fr 560px;gap:8px;min-height:0}
+  footer>div{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 14px;overflow:hidden}
+  .act{display:grid;grid-template-columns:1fr 1fr;column-gap:24px;row-gap:3px;font-size:12px}
+  .act div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .act .t{color:var(--muted);margin-right:6px;font-variant-numeric:tabular-nums}
+  .act .who{font-weight:700;margin-right:6px}
+  .usage{display:grid;grid-template-columns:140px 1fr;gap:16px}
+  .big{font-size:30px;font-weight:800;line-height:1;margin:4px 0 8px}
+  .bar{height:7px;border-radius:4px;background:rgba(255,255,255,.08);overflow:hidden}
+  .bar>i{display:block;height:100%;border-radius:4px;background:linear-gradient(90deg,#39C5BB,#9B5DE5)}
+  .ub{display:grid;grid-template-columns:1fr 1fr;column-gap:14px;row-gap:4px;font-size:11px}
+  .ub .r{display:grid;grid-template-columns:10px 1fr 38px;align-items:center;gap:6px}
+  .ub .r b{width:8px;height:8px;border-radius:50%}
+  .ub .r span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .ub .r em{font-style:normal;text-align:right;color:var(--muted);font-variant-numeric:tabular-nums}
+  .ub .mini{grid-column:2/4;height:3px;border-radius:2px;background:rgba(255,255,255,.07);margin-top:-3px}
+  .ub .mini i{display:block;height:100%;border-radius:2px}
+  @media (max-width:900px){
+    html,body{overflow:auto;height:auto}
+    body{grid-template-columns:1fr 1fr;grid-template-rows:auto 52vh auto auto}
+    header{grid-column:1/3;flex-wrap:wrap;padding:8px 12px}
+    .legend{display:none}
+    main{grid-column:1/3;grid-row:2}
+    aside{grid-row:3}
+    footer{grid-column:1/3;grid-template-columns:1fr}
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo"><span class="orb"></span>マスターのライブオフィス</div>
+  <span id="badge" class="badge demo">DEMO</span>
+  <span class="clock" id="clock"></span>
+  <div class="spacer"></div>
+  <div class="seg" id="theme"><button data-t="day">☀ Day</button><button data-t="night" class="on">☾ Night</button></div>
+  <div class="legend" id="legend"></div>
+</header>
+<aside id="left"><h2><span>エリア</span><span id="areaCount"></span></h2><div id="areas"></div></aside>
+<main><canvas id="cv"></canvas></main>
+<aside id="right"><h2><span>ボット一覧</span><span id="botCount"></span></h2><div id="bots"></div></aside>
+<footer>
+  <div><h2><span>Activity ログ</span><span id="actNote"></span></h2><div class="act" id="act"></div></div>
+  <div class="usage">
+    <div><h2><span>Weekly limit</span></h2><div class="big" id="wk">—</div><div class="bar"><i id="wkbar" style="width:0"></i></div><div style="font-size:11px;color:var(--muted);margin-top:6px" id="wknote"></div></div>
+    <div><h2><span>ボット別使用量</span></h2><div class="ub" id="ub"></div></div>
+  </div>
+</footer>
+<script>
+"use strict";
+const FONT = '"Noto Sans CJK JP","Noto Sans JP","Hiragino Sans",sans-serif';
+const MIKU = "#39C5BB";
+const UNIT = ["#FF4D6D","#4D96FF","#FFD23F","#3DDC84","#9B5DE5"];
+const STATUS = {
+  working:{ja:"作業中",color:"#3DDC84"}, done:{ja:"完了",color:"#6fb8ff"},
+  waiting_user:{ja:"承認待ち",color:"#FFA726"}, error:{ja:"エラー",color:"#FF4D5E"}, idle:{ja:"待機",color:"#8b9aab"}
+};
+const AREAS = {
+  "Miku Stage":{color:MIKU, ja:"メインステージ", rect:[6,5,6,6]},
+  "Market Floor":{color:"#FF9F1C", ja:"投資チーム", rect:[0.3,10.2,6.4,6.5]},
+  "Holo Deck":{color:"#4D96FF", ja:"AIホログラム", rect:[10.3,0.3,6.4,5.4]},
+  "Edit Booth":{color:"#F15BB5", ja:"動画編集", rect:[10.6,10.2,6.1,6.5]},
+  "Coffee & Lounge":{color:"#F9F871", ja:"休憩スペース", rect:[0.3,0.3,5.6,6.2]}
+};
+const BOTS = [
+  {name:"初音ミク", color:MIKU, acc:"bow", home:"Miku Stage", big:true},
+  {name:"投資リサーチ", color:"#FF9F1C", acc:"glasses", home:"Market Floor"},
+  {name:"投資レポート", color:"#FFD23F", acc:"none", home:"Market Floor"},
+  {name:"投資メール送信", color:"#FF6B6B", acc:"none", home:"Market Floor"},
+  {name:"サイト巡回ボット", color:"#4D96FF", acc:"antenna", home:"Holo Deck"},
+  {name:"スケジュール管理", color:"#9B5DE5", acc:"none", home:"Miku Stage"},
+  {name:"開発アシスタント", color:"#2EC4B6", acc:"none", home:"Edit Booth"},
+  {name:"Grok Usage Report", color:"#F15BB5", acc:"none", home:"Holo Deck"},
+  {name:"Dr.EggBot", color:"#F9F871", acc:"glasses", home:"Edit Booth"}
+];
+const byName = Object.fromEntries(BOTS.map(b=>[b.name,b]));
+const DESKS = {
+  "初音ミク":[9.0,8.6], "スケジュール管理":[7.3,9.4],
+  "投資リサーチ":[2.0,13.3], "投資レポート":[4.0,14.0], "投資メール送信":[5.9,14.7],
+  "サイト巡回ボット":[12.2,3.9], "Grok Usage Report":[15.0,4.2],
+  "開発アシスタント":[12.3,14.0], "Dr.EggBot":[15.2,14.4]
+};
+const REST = {
+  "Grok Usage Report":[3.6,3.3], "投資レポート":[2.2,5.2], "Dr.EggBot":[4.8,5.4]
+};
+const DEMO_INIT = {
+  "初音ミク":["working","セカイのライブ演出を調整中"],
+  "スケジュール管理":["working","来週の予定をカレンダーに整理中"],
+  "投資リサーチ":["working","毎朝の米国市場を集計中"],
+  "投資レポート":["done","日次レポートを作成完了"],
+  "投資メール送信":["waiting_user","承認待ち：メール送信確認"],
+  "サイト巡回ボット":["working","登録サイトの更新をチェック中"],
+  "Grok Usage Report":["idle","コーヒー休憩中"],
+  "開発アシスタント":["working","動画のタイムラインを編集中"],
+  "Dr.EggBot":["error","エラー：設定ファイルを確認中"]
+};
+const DEMO_EVENTS = [
+  ["Grok Usage Report","working","週間使用量を集計中"],
+  ["投資レポート","working","明日の決算カレンダーを整理中"],
+  ["サイト巡回ボット","done","巡回完了：新着3件を検出"],
+  ["Dr.EggBot","working","体調メモの整理を再開"],
+  ["開発アシスタント","done","書き出し完了・ラウンジへ"],
+  ["投資メール送信","working","レポートメールを送信中"],
+  ["Grok Usage Report","idle","コーヒー休憩中"],
+  ["サイト巡回ボット","working","次の巡回ルートを確認中"]
+];
+const params = new URLSearchParams(location.search);
+const topic = decodeURIComponent(location.hash.replace(/^#/,"")).trim();
+const LIVE = !!topic && params.get("demo") !== "1";
+let theme = params.get("theme") === "day" ? "day" : "night";
+const state = {};
+const activity = [];
+let usage = null;
+let looks = {}, groups = {};
+function restSpot(name){
+  if (REST[name]) return REST[name];
+  const i = BOTS.findIndex(b=>b.name===name);
+  return [1.4 + (i%3)*1.7, 2.0 + Math.floor(i/3)*1.6];
+}
+function targetFor(b){
+  const s = state[b.name];
+  if (s.status==="idle" || s.status==="done") return restSpot(b.name);
+  return DESKS[b.name] || [9,9];
+}
+function initBots(){
+  BOTS.forEach((b,i)=>{
+    const d = DEMO_INIT[b.name];
+    state[b.name] = {status: LIVE?"idle":d[0], step: LIVE?"接続待ち":d[1], area:b.home, x:0,y:0, tx:0,ty:0, bob:i*0.9};
+    const t = targetFor(b); state[b.name].x = t[0]; state[b.name].y = t[1]; state[b.name].tx=t[0]; state[b.name].ty=t[1];
+  });
+}
+initBots();
+function nowHM(){ const d=new Date(); return String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0"); }
+function setStatus(name, status, step){
+  if (!byName[name]) {
+    const hue = (BOTS.length*47)%360;
+    const nb = {name, color:"hsl("+hue+",80%,65%)", acc:"none", home:"Miku Stage"};
+    BOTS.push(nb); byName[name]=nb;
+    state[name] = {status:"idle", step:"", area:nb.home, x:9,y:9, tx:9,ty:9, bob:0};
+    DESKS[name] = [9.5,10.2];
+  }
+  const s = state[name];
+  const changed = s.status !== status || s.step !== step;
+  if (STATUS[status]) s.status = status;
+  if (typeof step === "string") s.step = step;
+  const t = targetFor(byName[name]); s.tx = t[0]; s.ty = t[1];
+  if (changed) {
+    activity.unshift({t: nowHM(), who:name, color:byName[name].color, st:s.status, text:s.step});
+    if (activity.length > 16) activity.pop();
+  }
+  renderPanels();
+}
+if (!LIVE) {
+  const seed = [["23:41","投資リサーチ","working","毎朝の米国市場を集計中"],["23:38","開発アシスタント","working","動画のタイムラインを編集中"],
+    ["23:35","投資メール送信","waiting_user","承認待ち：メール送信確認"],["23:31","Dr.EggBot","error","エラー：設定ファイルを確認中"],
+    ["23:27","投資レポート","done","日次レポートを作成完了"],["23:20","初音ミク","working","セカイのライブ演出を調整中"],
+    ["23:12","Grok Usage Report","idle","コーヒー休憩中"],["23:05","サイト巡回ボット","working","登録サイトの更新をチェック中"]];
+  seed.forEach(([t,who,st,text])=>activity.push({t,who,color:byName[who].color,st,text}));
+  usage = {total: 18, demo:true, bots:{"初音ミク":6.2,"投資リサーチ":3.1,"投資レポート":1.8,"投資メール送信":1.2,"サイト巡回ボット":2.0,"スケジュール管理":1.1,"開発アシスタント":1.4,"Grok Usage Report":1.2}};
+  let k = 0;
+  setInterval(()=>{ const [n,st,step] = DEMO_EVENTS[k % DEMO_EVENTS.length]; k++; setStatus(n, st, step); }, 7000);
+}
+function handleMsg(o){
+  if (!o || typeof o !== "object") return;
+  if (Array.isArray(o.roster)) { o.roster.forEach(n=>{ if(!byName[n]) setStatus(n,"idle",""); }); renderPanels(); }
+  if (o.looks) Object.assign(looks, o.looks);
+  if (o.groups) Object.assign(groups, o.groups);
+  if (o.usage) { usage = {total:o.usage.total_used_pct, bots:o.usage.bots||{}}; renderPanels(); }
+  if (o.bot) setStatus(o.bot, o.status, o.step);
+}
+let es = null;
+if (LIVE) {
+  try {
+    es = new EventSource("https://ntfy.sh/" + encodeURIComponent(topic) + "/sse?since=all");
+    es.onmessage = ev => { try { const m = JSON.parse(ev.data); if (m.event && m.event!=="message") return; try { handleMsg(JSON.parse(m.message)); } catch(e){} } catch(e){} };
+  } catch(e){}
+}
+const $ = id => document.getElementById(id);
+function uiColor(hex){ if (theme!=="day") return hex; if (!hex || !hex.startsWith("#")) return hex; const n=parseInt(hex.slice(1),16); const l=(0.299*(n>>16)+0.587*((n>>8)&255)+0.114*(n&255))/255; return l>0.62 ? shade(hex,0.62) : hex; }
+function esc(s){ return String(s==null?"":s).replace(/[&<>"]/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+function areaOf(name){
+  const s = state[name];
+  if (s.status==="idle" || s.status==="done") return "Coffee & Lounge";
+  return groups[name] && AREAS[groups[name]] ? groups[name] : byName[name].home;
+}
+function renderPanels(){
+  $("badge").textContent = LIVE ? "LIVE" : "DEMO";
+  $("badge").className = "badge " + (LIVE ? "live" : "demo");
+  $("legend").innerHTML = ["working","waiting_user","error","idle"].map(k=>'<span><i style="background:'+STATUS[k].color+'"></i>'+STATUS[k].ja+'</span>').join("");
+  const counts = {}; Object.keys(AREAS).forEach(a=>counts[a]=[]);
+  BOTS.forEach(b=>{ const a = areaOf(b.name); (counts[a]||(counts[a]=[])).push(b); });
+  $("areaCount").textContent = Object.keys(AREAS).length + " エリア / " + BOTS.length + " 体";
+  $("areas").innerHTML = Object.entries(AREAS).map(([a,v])=>'<div class="area"><div class="row"><span class="sw" style="background:'+v.color+';color:'+v.color+'"></span>'+esc(a)+'<span class="n">'+counts[a].length+'</span></div><div class="sub">'+esc(v.ja)+'</div><div class="dots">'+counts[a].map(b=>'<b style="background:'+b.color+'"></b>').join("")+'</div></div>').join("");
+  $("botCount").textContent = BOTS.filter(b=>state[b.name].status==="working").length + " 作業中";
+  $("bots").innerHTML = BOTS.map(b=>{ const s=state[b.name], st=STATUS[s.status]||STATUS.idle;
+    return '<div class="bot"><span class="d" style="background:'+b.color+';box-shadow:0 0 8px '+b.color+'"></span><div style="min-width:0"><div class="nm">'+esc(b.name)+'<span class="st" style="color:'+st.color+';background:'+st.color+'22;border:1px solid '+st.color+'66">'+st.ja+'</span></div><div class="sp">'+esc(s.step)+'</div></div></div>'; }).join("");
+  $("act").innerHTML = activity.slice(0,8).map(a=>'<div><span class="t">'+esc(a.t)+'</span><span class="who" style="color:'+uiColor(a.color)+'">'+esc(a.who)+'</span>'+esc(a.text)+'</div>').join("");
+  $("actNote").textContent = LIVE ? "" : "デモ表示";
+  if (usage) {
+    const tot = Number(usage.total)||0;
+    $("wk").textContent = tot + "%"; $("wkbar").style.width = Math.min(100,tot) + "%";
+    $("wknote").textContent = usage.demo ? "デモ値" : "";
+    const ents = Object.entries(usage.bots).sort((a,b)=>b[1]-a[1]).slice(0,8);
+    const mx = Math.max(1, ...ents.map(e=>Number(e[1])||0));
+    $("ub").innerHTML = ents.map(([n,v])=>{ const c = byName[n]?.color || "#aaa"; return '<div class="r"><b style="background:'+c+'"></b><span>'+esc(n)+'</span><em>'+Number(v).toFixed(1)+'%</em><div class="mini"><i style="width:'+(Number(v)/mx*100)+'%;background:'+c+'"></i></div></div>'; }).join("");
+  } else { $("wk").textContent = "—"; $("wknote").textContent = "使用量データ待ち"; $("ub").innerHTML = ""; }
+}
+function applyTheme(){
+  document.body.classList.toggle("day", theme==="day");
+  document.querySelectorAll("#theme button").forEach(b=>b.classList.toggle("on", b.dataset.t===theme));
+}
+document.querySelectorAll("#theme button").forEach(b=>b.onclick=()=>{ theme=b.dataset.t; applyTheme(); });
+applyTheme(); renderPanels();
+function tickClock(){ $("clock").textContent = new Date().toLocaleTimeString("ja-JP",{hour:"2-digit",minute:"2-digit",timeZone:"Asia/Tokyo"}) + " JST"; }
+setInterval(tickClock, 1000); tickClock();
+/* ===================== Canvas ===================== */
+const cv = $("cv"), ctx = cv.getContext("2d");
+let W=0,H=0,DPR=1, SC=30, OX=0, OY=0;
+const GRID = 17;
+function resize(){
+  const r = cv.parentElement.getBoundingClientRect();
+  DPR = Math.min(2, window.devicePixelRatio||1);
+  W = r.width; H = r.height;
+  cv.width = Math.round(W*DPR); cv.height = Math.round(H*DPR);
+  SC = Math.min((W*0.96) / (GRID*1.732), (H*0.90) / (GRID + 3.0));
+  OX = W/2; OY = (H - GRID*SC)/2 + SC*1.9;
+}
+new ResizeObserver(resize).observe(cv.parentElement);
+resize();
+const KX = 0.866;
+function P(x,y,z=0){ return [OX + (x-y)*SC*KX, OY + (x+y)*SC*0.5 - z*SC]; }
+function poly(pts, fill, stroke, lw=1){
+  ctx.beginPath(); pts.forEach((p,i)=> i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1])); ctx.closePath();
+  if (fill){ ctx.fillStyle = fill; ctx.fill(); }
+  if (stroke){ ctx.strokeStyle = stroke; ctx.lineWidth = lw; ctx.stroke(); }
+}
+function line(a,b,color,lw=1,glow=0){
+  ctx.save(); if (glow){ ctx.shadowColor = color; ctx.shadowBlur = glow; }
+  ctx.beginPath(); ctx.moveTo(a[0],a[1]); ctx.lineTo(b[0],b[1]); ctx.strokeStyle=color; ctx.lineWidth=lw; ctx.stroke(); ctx.restore();
+}
+function rgba(hex,a){
+  if (!hex.startsWith("#")) return hex;
+  const n = parseInt(hex.slice(1),16); return "rgba("+(n>>16)+","+((n>>8)&255)+","+(n&255)+","+a+")";
+}
+function shade(hex,f){ const n=parseInt(hex.slice(1),16); const r=Math.min(255,(n>>16)*f), g=Math.min(255,((n>>8)&255)*f), b=Math.min(255,(n&255)*f); return "rgb("+(r|0)+","+(g|0)+","+(b|0)+")"; }
+function box(x,y,w,d,h,top,left,right,z0=0,edge){
+  const A=P(x,y,z0+h), B=P(x+w,y,z0+h), C=P(x+w,y+d,z0+h), D=P(x,y+d,z0+h);
+  const B0=P(x+w,y,z0), C0=P(x+w,y+d,z0), D0=P(x,y+d,z0);
+  poly([D,C,C0,D0], left, edge, 0.8);
+  poly([B,C,C0,B0], right, edge, 0.8);
+  poly([A,B,C,D], top, edge, 0.8);
+}
+function glowDot(p, r, color, a=1){
+  const g = ctx.createRadialGradient(p[0],p[1],0,p[0],p[1],r);
+  g.addColorStop(0, rgba(color,0.9*a)); g.addColorStop(1, rgba(color,0));
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(p[0],p[1],r,0,6.2832); ctx.fill();
+}
+let day = false;
+function C(){
+  return day ? {
+    bg0:"#e9f1f4", bg1:"#cfdde4", floor:"#c9d6dc", floorLine:"rgba(30,120,115,.30)", gridOut:"rgba(20,60,80,.08)",
+    wallL:"#d7e3e8", wallR:"#c3d3da", wallTop:"#eef5f7", deskTop:"#f4efe6", deskL:"#cbbfae", deskR:"#b3a695", edge:"rgba(40,60,80,.25)", screen:"#0d1b2a"
+  } : {
+    bg0:"#0a0f1c", bg1:"#020409", floor:"#0e1526", floorLine:"rgba(57,197,187,.18)", gridOut:"rgba(90,140,180,.07)",
+    wallL:"#151d30", wallR:"#101727", wallTop:"#1e2840", deskTop:"#3d362b", deskL:"#26211a", deskR:"#1b1713", edge:"rgba(57,197,187,.22)", screen:"#07101c"
+  };
+}
+function drawBackground(t){
+  const c = C();
+  const g = ctx.createRadialGradient(W/2,H*0.45,10,W/2,H*0.5,Math.max(W,H)*0.75);
+  g.addColorStop(0,c.bg0); g.addColorStop(1,c.bg1);
+  ctx.fillStyle = g; ctx.fillRect(0,0,W,H);
+  ctx.lineWidth = 1; ctx.strokeStyle = c.gridOut;
+  for (let i=-30;i<=50;i++){ let a=P(i,-30), b=P(i,50); ctx.beginPath(); ctx.moveTo(a[0],a[1]); ctx.lineTo(b[0],b[1]); ctx.stroke();
+    a=P(-30,i); b=P(50,i); ctx.beginPath(); ctx.moveTo(a[0],a[1]); ctx.lineTo(b[0],b[1]); ctx.stroke(); }
+  for (let i=0;i<46;i++){
+    const px = Math.abs((Math.sin(i*12.9898)*43758.5453)%1), py=Math.abs((Math.sin(i*78.233)*12345.6789)%1);
+    const x = px*W, y = (py*H + t*8*(0.3+(i%5)/5)) % H;
+    ctx.fillStyle = rgba(i%3? MIKU : UNIT[i%5], day?0.25:0.4); ctx.beginPath(); ctx.arc(x, H-y, 1.2+(i%3)*0.6, 0, 6.2832); ctx.fill();
+  }
+}
+function drawFloor(t){
+  const c = C();
+  const A=P(0,0), B=P(GRID,0), Cc=P(GRID,GRID), D=P(0,GRID), drop=SC*0.45;
+  poly([D,[D[0],D[1]+drop],[Cc[0],Cc[1]+drop],Cc], day?"#9fb3bc":"#080d18");
+  poly([B,[B[0],B[1]+drop],[Cc[0],Cc[1]+drop],Cc], day?"#8aa0aa":"#05080f");
+  poly([A,B,Cc,D], c.floor);
+  for (let i=0;i<=GRID;i++){ line(P(i,0),P(i,GRID),c.floorLine); line(P(0,i),P(GRID,i),c.floorLine); }
+  for (let k=0;k<10;k++){
+    const horiz = k%2===0; const idx = 1 + (k*3)%(GRID-1);
+    const u = ((t*0.9 + k*1.7) % (GRID+4)) - 2;
+    const col = k%3===0 ? MIKU : UNIT[k%5];
+    const p = horiz ? P(u, idx) : P(idx, u);
+    if (u>0 && u<GRID) glowDot(p, SC*0.55, col, day?0.5:0.9);
+  }
+  const beat = (t*0.8)%1;
+  ctx.save(); ctx.globalAlpha = (1-beat)*(day?0.25:0.45);
+  const r0 = beat*GRID*0.7;
+  poly([P(8.5-r0,8.5-r0),P(8.5+r0,8.5-r0),P(8.5+r0,8.5+r0),P(8.5-r0,8.5+r0)], null, MIKU, 2);
+  ctx.restore();
+  for (const a of Object.values(AREAS)){
+    const [x,y,w,d] = a.rect;
+    poly([P(x,y),P(x+w,y),P(x+w,y+d),P(x,y+d)], rgba(a.color, day?0.10:0.08));
+    ctx.save(); ctx.shadowColor = a.color; ctx.shadowBlur = day?4:12;
+    poly([P(x,y),P(x+w,y),P(x+w,y+d),P(x,y+d)], null, rgba(a.color, 0.85), 1.8);
+    ctx.restore();
+  }
+}
+function clipPoly(q, fn){
+  ctx.save(); ctx.beginPath(); q.forEach((p,i)=> i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1])); ctx.closePath(); ctx.clip(); fn(); ctx.restore();
+}
+function wallScreenY(x0,x1,z0,z1,t){
+  const c=C(); const q = [P(x0,0.02,z1),P(x1,0.02,z1),P(x1,0.02,z0),P(x0,0.02,z0)];
+  ctx.save(); ctx.shadowColor = "#FF9F1C"; ctx.shadowBlur = 12;
+  poly(q, c.screen, rgba("#FF9F1C",.9), 1.5); ctx.restore();
+  clipPoly(q, ()=>{
+    for (let i=0;i<12;i++){ const u=(i+0.5)/12; const x=x0+0.2+(x1-x0-0.4)*u; const h=0.15+0.35*Math.abs(Math.sin(i*1.7+t));
+      line(P(x,0.03,z0+0.05),P(x,0.03,z0+0.05+h*(z1-z0)*0.5), i%2?"rgba(255,77,109,.7)":"rgba(61,220,132,.7)", 3); }
+    const N=26; ctx.beginPath();
+    for (let i=0;i<=N;i++){ const u=i/N; const x=x0+0.15+(x1-x0-0.3)*u; const v = 0.5+0.28*Math.sin(u*9+t*1.2)+0.12*Math.sin(u*23+t*0.7)+u*0.15;
+      const p=P(x,0.03,z0+0.15+(z1-z0-0.3)*Math.min(0.95,v)); i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]); }
+    ctx.strokeStyle = "#3DDC84"; ctx.lineWidth=1.8; ctx.shadowColor="#3DDC84"; ctx.shadowBlur=6; ctx.stroke();
+  });
+}
+function wallScreenX(y0,y1,z0,z1,t){
+  const c=C(); const q = [P(0.02,y0,z1),P(0.02,y1,z1),P(0.02,y1,z0),P(0.02,y0,z0)];
+  ctx.save(); ctx.shadowColor = "#4D96FF"; ctx.shadowBlur = 12;
+  poly(q, c.screen, rgba("#4D96FF",.9), 1.5); ctx.restore();
+  clipPoly(q, ()=>{
+    const N=40; ctx.beginPath();
+    for (let i=0;i<=N;i++){ const u=i/N; const y=y0+0.1+(y1-y0-0.2)*u; const v=(z0+z1)/2 + Math.sin(u*20+t*3)*0.35*Math.sin(u*3.1);
+      const p=P(0.03,y,v); i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]); }
+    ctx.strokeStyle = MIKU; ctx.lineWidth=1.6; ctx.stroke();
+    for (let r=0;r<4;r++){ const z = z0+0.2+r*0.32; line(P(0.03,y0+0.15,z),P(0.03,y0+0.15+(y1-y0-0.3)*((r*37+Math.floor(t*2)*13)%100)/100,z), rgba(UNIT[r],.6), 2); }
+  });
+}
+function serverRackX(y0,y1,t){
+  const q = [P(0.02,y0,2.7),P(0.02,y1,2.7),P(0.02,y1,0.2),P(0.02,y0,0.2)];
+  poly(q, day?"#b9c8cf":"#0a0f1a", "rgba(57,197,187,.4)", 1);
+  for (let r=0;r<9;r++) for (let k=0;k<5;k++){
+    const y = y0+0.18+k*(y1-y0-0.3)/5, z = 0.4+r*0.25;
+    const on = Math.sin(r*3.1+k*1.7+Math.floor(t*2))>0;
+    const p = P(0.03,y,z); ctx.fillStyle = on ? rgba(k%2?MIKU:"#3DDC84",.9) : "rgba(120,140,160,.25)";
+    ctx.fillRect(p[0]-1.5,p[1]-1.5,3,3);
+  }
+}
+function neonSign(text,a,b,color){
+  let ang = Math.atan2(b[1]-a[1], b[0]-a[0]); if (ang > Math.PI/2 || ang < -Math.PI/2) ang += Math.PI;
+  ctx.save(); ctx.font = "800 "+Math.max(11,SC*0.5)+"px "+FONT; ctx.textAlign="center"; ctx.textBaseline="middle";
+  ctx.shadowColor=color; ctx.shadowBlur=18; ctx.fillStyle = day? shade(color,0.75) : "#eafffd";
+  ctx.globalAlpha = 0.85+0.15*Math.sin(performance.now()/300);
+  ctx.translate((a[0]+b[0])/2,(a[1]+b[1])/2); ctx.rotate(ang); ctx.fillText(text,0,0);
+  ctx.strokeStyle=color; ctx.lineWidth=0.8; ctx.strokeText(text,0,0); ctx.restore();
+}
+function drawWalls(t){
+  const c = C(), WH = 3.0;
+  poly([P(0,0,WH),P(GRID,0,WH),P(GRID,0,0),P(0,0,0)], c.wallL);
+  poly([P(0,0,WH),P(0,GRID,WH),P(0,GRID,0),P(0,0,0)], c.wallR);
+  poly([P(0,-0.18,WH),P(GRID,-0.18,WH),P(GRID,0,WH),P(0,0,WH)], c.wallTop);
+  poly([P(-0.18,0,WH),P(0,0,WH),P(0,GRID,WH),P(-0.18,GRID,WH)], c.wallTop);
+  ctx.save(); ctx.shadowColor=MIKU; ctx.shadowBlur=14;
+  line(P(0,0,WH),P(GRID,0,WH),MIKU,2.2); line(P(0,0,WH),P(0,GRID,WH),MIKU,2.2);
+  ctx.restore();
+  for (let s=0;s<5;s++){
+    const col = UNIT[s];
+    ctx.save(); ctx.shadowColor=col; ctx.shadowBlur=8;
+    const a0 = s*GRID/5, a1 = (s+1)*GRID/5 - 0.3;
+    line(P(a0,0.01,0.35),P(a1,0.01,0.35),rgba(col,.9),1.6);
+    line(P(0.01,a0,0.35),P(0.01,a1,0.35),rgba(col,.9),1.6);
+    ctx.restore();
+  }
+  for (let i=1;i<GRID;i++){ line(P(i,0.01,0.5),P(i,0.01,WH-0.2),"rgba(120,160,200,.07)"); line(P(0.01,i,0.5),P(0.01,i,WH-0.2),"rgba(120,160,200,.07)"); }
+  wallScreenY(6.4, 10.2, 1.1, 2.6, t);
+  neonSign("♪ SEKAI LIVE OFFICE", P(11.2,0.03,2.35), P(15.9,0.03,2.35), MIKU);
+  wallScreenX(6.6, 10.0, 1.0, 2.6, t);
+  neonSign("MIKU", P(0.03,11.0,2.3), P(0.03,13.6,2.3), MIKU);
+  serverRackX(14.2, 16.4, t);
+}
+function desk(x,y,w,d,monColor,t,kind){
+  const c=C();
+  box(x,y,w,d,0.75,c.deskTop,c.deskL,c.deskR,0,c.edge);
+  line(P(x,y+d,0.75),P(x+w,y+d,0.75),rgba(monColor,.6),1.2,6);
+  const mx = x+w*0.22, mw = w*0.56;
+  box(mx+mw/2-0.04, y+0.18, 0.08, 0.08, 0.25, "#222", "#111", "#0a0a0a", 0.75);
+  monitor(mx, y+0.2, mw, 0.62, monColor, t, kind, 1.0);
+}
+function monitor(x,y,w,h,color,t,kind,z0){
+  const c=C();
+  const q = [P(x,y,z0+h),P(x+w,y,z0+h),P(x+w,y,z0),P(x,y,z0)];
+  const back = [P(x,y-0.06,z0+h),P(x+w,y-0.06,z0+h),P(x+w,y-0.06,z0),P(x,y-0.06,z0)];
+  poly([back[0],q[0],q[3],back[3]], "#05070b");
+  poly(back, "#0a0d14");
+  ctx.save(); ctx.shadowColor=color; ctx.shadowBlur = day?3:9;
+  poly(q, c.screen, rgba(color,.85), 1.2); ctx.restore();
+  clipPoly(q, ()=>{
+    if (kind==="candle"){
+      for (let i=0;i<7;i++){ const xx=x+0.1+i*(w-0.2)/7; const base=z0+0.12+((i*37)%5)*0.06; const hh=0.12+((i*53)%7)*0.035;
+        const up = (i+Math.floor(t/2))%3!==0; const col = up?"#3DDC84":"#FF4D6D";
+        line(P(xx+0.04,y,base-0.06),P(xx+0.04,y,base+hh+0.08),col,1);
+        line(P(xx+0.04,y,base),P(xx+0.04,y,base+hh),col,4); }
+    } else if (kind==="timeline"){
+      for (let r=0;r<3;r++){ const z=z0+0.14+r*0.24; for (let k=0;k<4;k++){ const xx=x+0.06+k*(w-0.12)/4 + ((r*7)%3)*0.03;
+        line(P(xx,y,z),P(xx+(w-0.12)/4-0.04,y,z), rgba(UNIT[(r+k)%5],.85), 5); } }
+      const px = x + ((t*0.25)%1)*(w-0.1)+0.05; line(P(px,y,z0+0.03),P(px,y,z0+h-0.03),"#ffffff",1.2);
+    } else if (kind==="preview"){
+      poly([P(x+0.06,y,z0+h-0.06),P(x+w-0.06,y,z0+h-0.06),P(x+w-0.06,y,z0+0.06),P(x+0.06,y,z0+0.06)], rgba(color,.22));
+      const m=P(x+w/2,y,z0+h/2); ctx.fillStyle="rgba(255,255,255,.85)"; ctx.beginPath(); ctx.moveTo(m[0]-4,m[1]-6); ctx.lineTo(m[0]+6,m[1]); ctx.lineTo(m[0]-4,m[1]+6); ctx.fill();
+    } else if (kind==="code"){
+      for (let r=0;r<5;r++){ const z=z0+h-0.1-r*0.1; const len=(w-0.2)*(0.3+((r*29)%6)/10); line(P(x+0.08+(r%2)*0.08,y,z),P(x+0.08+(r%2)*0.08+len,y,z), rgba(r%2?color:"#9fdcff",.8), 2); }
+    } else {
+      const N=16; ctx.beginPath(); for (let i=0;i<=N;i++){ const u=i/N; const p=P(x+0.06+u*(w-0.12),y,z0+h/2+Math.sin(u*12+t*2)*h*0.28); i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]); }
+      ctx.strokeStyle=color; ctx.lineWidth=1.5; ctx.stroke();
+    }
+  });
+  if (!day) glowDot(P(x+w/2, y+0.6, 0.78), SC*0.8, color, 0.18);
+}
+function chair(x,y){
+  box(x,y,0.55,0.55,0.45, day?"#8c9aa5":"#232b3d", day?"#6f7d88":"#171d2b", day?"#5f6d78":"#111622");
+  box(x,y,0.55,0.1,0.55, day?"#8c9aa5":"#283145", day?"#6f7d88":"#1a2130", day?"#5f6d78":"#131824", 0.45);
+}
+function plant(x,y){
+  box(x-0.18,y-0.18,0.36,0.36,0.35, "#6b4a36", "#4a3225", "#3a271d");
+  const p = P(x,y,0.35);
+  for (let i=0;i<6;i++){ const a=i*1.05; ctx.fillStyle = i%2? "#2f9e6b" : "#3DDC84"; ctx.beginPath(); ctx.ellipse(p[0]+Math.cos(a)*SC*0.18, p[1]-SC*0.35+Math.sin(a)*SC*0.12, SC*0.12, SC*0.32, a, 0, 6.2832); ctx.fill(); }
+}
+function drawMikuStage(t){
+  const x=6.3,y=5.3,w=5.4,d=5.4;
+  box(x,y,w,d,0.35, day?"#d8f3f0":"#122a30", day?"#a9d6d2":"#0b1d22", day?"#95c6c2":"#08161a", 0, rgba(MIKU,.5));
+  const cx=9.0, cy=8.0;
+  if (!day){ const p=P(cx,cy,0.4); const g=ctx.createRadialGradient(p[0],p[1],2,p[0],p[1],SC*3.2); g.addColorStop(0,"rgba(57,197,187,.25)"); g.addColorStop(1,"rgba(57,197,187,0)"); ctx.fillStyle=g; ctx.beginPath(); ctx.arc(p[0],p[1],SC*3.2,0,6.2832); ctx.fill(); }
+  for (let r=0;r<3;r++){
+    const rr2 = 1.0 + r*0.6 + 0.05*Math.sin(t*2+r);
+    ctx.save(); ctx.shadowColor= r===1? "#F15BB5" : MIKU; ctx.shadowBlur= day?4:14;
+    ctx.beginPath();
+    for (let i=0;i<=48;i++){ const a=i/48*6.2832; const p=P(cx+Math.cos(a)*rr2, cy+Math.sin(a)*rr2, 0.36); i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]); }
+    ctx.strokeStyle = rgba(r===1?"#F15BB5":MIKU, 0.85); ctx.lineWidth=1.6; ctx.stroke(); ctx.restore();
+  }
+  box(7.6,6.0,2.8,0.9,0.55, day?"#eef6f6":"#1d3039", day?"#b9cfce":"#12202a", day?"#a5bfbe":"#0c161c", 0.35, rgba(MIKU,.6));
+  for (let i=0;i<8;i++){ const p=P(7.8+i*0.33,6.45,0.91); ctx.fillStyle = rgba(UNIT[i%5], (Math.sin(t*4+i)>0)?1:0.4); ctx.beginPath(); ctx.arc(p[0],p[1],2,0,6.2832); ctx.fill(); }
+  monitor(8.3,6.1,1.4,0.6,MIKU,t,"wave",0.9);
+  [ [6.5,5.5],[11.1,5.5] ].forEach(([sx,sy])=>{ box(sx,sy,0.55,0.55,1.3, "#1a1a22", "#111118", "#0a0a0f", 0.35, rgba(MIKU,.4));
+    const p=P(sx+0.55,sy+0.28,1.0); ctx.strokeStyle=rgba(MIKU,.8); ctx.lineWidth=1.5; ctx.beginPath(); ctx.ellipse(p[0],p[1],SC*0.12,SC*0.2,0,0,6.2832); ctx.stroke(); });
+  for (let i=0;i<4;i++){ const ph=(t*0.5+i*0.25)%1; const p=P(7.0+i*1.3, 5.9, 1.6+ph*1.6); ctx.save(); ctx.globalAlpha=(1-ph)*0.9; ctx.fillStyle= i%2? "#F15BB5":MIKU; ctx.font=(Math.round(SC*0.45))+"px "+FONT; ctx.fillText(i%2?"♫":"♪",p[0],p[1]); ctx.restore(); }
+}
+function drawMarket(t){
+  desk(1.0,11.6,1.9,1.0,"#FF9F1C",t,"candle");
+  desk(3.1,12.3,1.9,1.0,"#FFD23F",t,"candle");
+  desk(5.0,13.0,1.6,1.0,"#FF6B6B",t,"chart");
+  chair(1.7,12.9); chair(3.8,13.6); chair(5.6,14.3);
+  box(0.5,15.2,0.25,1.3,2.0, "#111", "#0a0d14", "#07090f");
+  const q=[P(0.76,15.2,2.0),P(0.76,16.5,2.0),P(0.76,16.5,0.3),P(0.76,15.2,0.3)];
+  ctx.save(); ctx.shadowColor="#FF9F1C"; ctx.shadowBlur=10; poly(q,"#07101c",rgba("#FF9F1C",.8),1.2); ctx.restore();
+  for (let r=0;r<6;r++){ const z=1.8-r*0.26; line(P(0.77,15.3,z),P(0.77,15.3+0.5+((r*31)%5)*0.12,z), rgba(r%2?"#3DDC84":"#FF4D6D",.85), 3); }
+  plant(6.3,16.2);
+}
+function drawHolo(t){
+  box(12.9,1.2,1.6,1.0,0.4, "#13203a", "#0c1528", "#08101f", 0, rgba("#4D96FF",.6));
+  const x0=12.4,x1=15.2,z0=0.8,z1=2.9;
+  const q=[P(x0,1.7,z1),P(x1,1.7,z1),P(x1,1.7,z0),P(x0,1.7,z0)];
+  ctx.save(); ctx.globalAlpha = 0.8+0.1*Math.sin(t*3); ctx.shadowColor="#4D96FF"; ctx.shadowBlur=18;
+  poly(q, "rgba(77,150,255,.16)", rgba("#6fb8ff",.9), 1.4); ctx.restore();
+  clipPoly(q, ()=>{
+    for (let r=0;r<5;r++){ const z=z1-0.35-r*0.36; const b= BOTS[(r+1)%BOTS.length]; const st=state[b.name].status;
+      const p=P(x0+0.2,1.7,z); ctx.fillStyle=b.color; ctx.beginPath(); ctx.arc(p[0],p[1],2.5,0,6.2832); ctx.fill();
+      line(P(x0+0.4,1.7,z),P(x0+0.4+(x1-x0-0.7)*(0.35+((r*41)%6)/10),1.7,z), rgba(STATUS[st].color,.85), 3); }
+    const sz = z0 + ((t*0.4)%1)*(z1-z0); line(P(x0,1.7,sz),P(x1,1.7,sz), "rgba(180,220,255,.6)", 1);
+  });
+  const g=ctx.createLinearGradient(0,P(13.7,1.7,0.4)[1],0,P(13.7,1.7,z0)[1]); g.addColorStop(0,"rgba(77,150,255,.35)"); g.addColorStop(1,"rgba(77,150,255,0)");
+  poly([P(13.3,1.7,0.4),P(14.1,1.7,0.4),P(x1,1.7,z0),P(x0,1.7,z0)], g);
+  desk(11.2,3.0,1.7,0.9,"#4D96FF",t,"code");
+  desk(14.4,3.2,1.7,0.9,"#F15BB5",t,"chart");
+  const links = [["サイト巡回ボット","Grok Usage Report"],["初音ミク","サイト巡回ボット"],["初音ミク","投資リサーチ"],["初音ミク","開発アシスタント"]];
+  links.forEach(([a,b],i)=>{
+    const sa=state[a], sb=state[b]; if (!sa||!sb) return;
+    const pa=P(sa.x,sa.y,1.0), pb=P(sb.x,sb.y,1.0);
+    const mx=(pa[0]+pb[0])/2, my=Math.min(pa[1],pb[1])-SC*1.2;
+    ctx.save(); ctx.setLineDash([4,5]); ctx.lineDashOffset = -t*20;
+    ctx.beginPath(); ctx.moveTo(pa[0],pa[1]); ctx.quadraticCurveTo(mx,my,pb[0],pb[1]); ctx.strokeStyle=rgba(i%2?MIKU:"#6fb8ff", day?0.45:0.6); ctx.lineWidth=1.3; ctx.stroke(); ctx.restore();
+    const u=(t*0.35+i*0.27)%1; const qx=(1-u)*(1-u)*pa[0]+2*(1-u)*u*mx+u*u*pb[0], qy=(1-u)*(1-u)*pa[1]+2*(1-u)*u*my+u*u*pb[1];
+    glowDot([qx,qy], 7, "#bfe6ff", 1);
+  });
+}
+function drawEdit(t){
+  const c=C();
+  box(11.2,11.6,4.6,1.1,0.75,c.deskTop,c.deskL,c.deskR,0,c.edge);
+  line(P(11.2,12.7,0.75),P(15.8,12.7,0.75),rgba("#F15BB5",.6),1.2,6);
+  monitor(11.4,11.8,1.9,0.95,"#2EC4B6",t,"preview",1.0);
+  monitor(13.6,11.8,2.0,0.95,"#F15BB5",t,"timeline",1.0);
+  chair(12.3,13.0); chair(14.8,13.1);
+  const y0=15.6;
+  for (let i=0;i<40;i++){ const x=10.9+i*0.14; const h=0.08+0.3*Math.abs(Math.sin(i*0.7+t*3))*Math.abs(Math.cos(i*0.23));
+    line(P(x,y0-h),P(x,y0+h), rgba(UNIT[i%5], day?.6:.85), 2, day?0:4); }
+  const px = 10.9 + ((t*0.6)%5.6); line(P(px,y0-0.5),P(px,y0+0.5), "#ffffff", 1.5, 8);
+  box(15.9,10.5,0.8,1.6,2.2, day?"#cfd8de":"#1a2233", day?"#aab7bf":"#101624", day?"#95a3ac":"#0b0f1a", 0, rgba("#F15BB5",.5));
+  const prog = (t*0.08)%1;
+  for (let k=0;k<6;k++){ const p=P(16.71,10.7+k*0.24,1.5); ctx.fillStyle = k/6<prog? "#F15BB5" : "rgba(150,160,180,.3)"; ctx.fillRect(p[0]-2,p[1]-3,4,6); }
+}
+function drawCoffee(t){
+  box(0.6,0.6,3.6,1.0,0.95, day?"#f0e2cf":"#3f3126", day?"#c9b59c":"#2a2018", day?"#b5a088":"#1f1711", 0, rgba("#F9F871",.4));
+  box(1.0,0.75,0.8,0.6,0.55, "#c0c6cc", "#7d858c", "#666d73", 0.95);
+  for (let i=0;i<3;i++){ const p=P(2.3+i*0.5,1.1,0.96); ctx.fillStyle="#fff"; ctx.beginPath(); ctx.ellipse(p[0],p[1],3.5,2,0,0,6.2832); ctx.fill();
+    ctx.strokeStyle="rgba(255,255,255,.35)"; ctx.beginPath(); ctx.moveTo(p[0],p[1]-4); ctx.quadraticCurveTo(p[0]+3+Math.sin(t*2+i)*2,p[1]-10,p[0],p[1]-15); ctx.stroke(); }
+  neonSign("☕ COFFEE", P(0.03,0.6,2.2), P(0.03,3.4,2.2), "#F9F871");
+  box(0.7,3.6,0.7,2.2,0.45, day?"#d9c7e8":"#3f3158", day?"#b7a2cc":"#2d2342", day?"#a28db8":"#221a33");
+  box(0.7,3.6,0.25,2.2,0.55, day?"#cdb8df":"#382b50", day?"#b7a2cc":"#2d2342", day?"#a28db8":"#221a33", 0.45);
+  const tp=P(3.3,4.4,0.55);
+  box(3.2,4.3,0.12,0.12,0.55,"#333","#222","#1a1a1a");
+  ctx.fillStyle = day?"#efe6d8":"#43392d"; ctx.beginPath(); ctx.ellipse(tp[0],tp[1],SC*0.7,SC*0.35,0,0,6.2832); ctx.fill();
+  ctx.strokeStyle=rgba("#F9F871",.6); ctx.lineWidth=1.2; ctx.stroke();
+  plant(5.3,0.8); plant(0.7,6.0);
+}
+function drawOrb(b, t){
+  const s = state[b.name];
+  const R = SC * (b.big ? 0.52 : 0.40);
+  const moving = Math.hypot(s.tx-s.x, s.ty-s.y) > 0.03;
+  const bob = Math.sin(t*2.2 + s.bob) * R*0.12 + (moving ? Math.abs(Math.sin(t*9+s.bob))*R*0.25 : 0);
+  const g0 = P(s.x, s.y, 0.0);
+  const c = [g0[0], g0[1] - R*1.25 - bob - (b.big?SC*0.35:0)];
+  ctx.fillStyle = day?"rgba(20,40,60,.22)":"rgba(0,0,0,.45)"; ctx.beginPath(); ctx.ellipse(g0[0], g0[1], R*1.05, R*0.42, 0, 0, 6.2832); ctx.fill();
+  const st = s.status;
+  let ring = null;
+  if (st==="waiting_user") ring = ["#FFA726", 0.45+0.55*Math.abs(Math.sin(t*4))];
+  else if (st==="error") ring = ["#FF4D5E", 0.5+0.5*Math.abs(Math.sin(t*6))];
+  else if (st==="working") ring = [b.color, 0.55];
+  if (b.big) {
+    ctx.save(); ctx.shadowColor=MIKU; ctx.shadowBlur=16;
+    for (let k=0;k<2;k++){ ctx.beginPath(); const rad=R*(1.7+k*0.45); ctx.ellipse(g0[0], g0[1]-k*2, rad, rad*0.45, 0, 0, 6.2832); ctx.strokeStyle=rgba(k? "#F15BB5":MIKU, 0.9); ctx.lineWidth=1.8; ctx.stroke(); }
+    ctx.restore();
+  }
+  if (ring){ glowDot([g0[0],g0[1]], R*2.6, ring[0], ring[1]); ctx.save(); ctx.beginPath(); ctx.ellipse(g0[0],g0[1],R*1.6,R*0.7,0,0,6.2832); ctx.strokeStyle=rgba(ring[0],ring[1]); ctx.lineWidth=2; ctx.stroke(); ctx.restore(); }
+  else glowDot([g0[0],g0[1]], R*2.0, b.color, 0.35);
+  const col = (looks[b.name] && looks[b.name].color && /^#[0-9a-f]{6}$/i.test(looks[b.name].color)) ? looks[b.name].color : b.color;
+  const grd = ctx.createRadialGradient(c[0]-R*0.35, c[1]-R*0.4, R*0.1, c[0], c[1], R*1.05);
+  grd.addColorStop(0, "#ffffff"); grd.addColorStop(0.18, shade(col,1.15)); grd.addColorStop(0.7, col); grd.addColorStop(1, shade(col,0.45));
+  ctx.save(); ctx.shadowColor = col; ctx.shadowBlur = day?6:16;
+  ctx.fillStyle = grd; ctx.beginPath(); ctx.arc(c[0], c[1], R, 0, 6.2832); ctx.fill(); ctx.restore();
+  ctx.fillStyle = "rgba(255,255,255,.55)"; ctx.beginPath(); ctx.ellipse(c[0]-R*0.38, c[1]-R*0.45, R*0.22, R*0.12, -0.6, 0, 6.2832); ctx.fill();
+  const blink = (Math.sin(t*0.9 + s.bob*3) > 0.97) ? 0.15 : 1;
+  const er = R*0.11;
+  [-1,1].forEach(sd=>{ ctx.fillStyle="#10202a"; ctx.beginPath(); ctx.ellipse(c[0]+sd*R*0.3, c[1]+R*0.05, er, er*1.35*blink, 0, 0, 6.2832); ctx.fill();
+    if (blink===1){ ctx.fillStyle="#fff"; ctx.beginPath(); ctx.arc(c[0]+sd*R*0.3+er*0.3, c[1]+R*0.05-er*0.5, er*0.4, 0, 6.2832); ctx.fill(); } });
+  ctx.fillStyle="rgba(255,120,160,.35)"; [-1,1].forEach(sd=>{ ctx.beginPath(); ctx.ellipse(c[0]+sd*R*0.52, c[1]+R*0.28, R*0.14, R*0.08, 0, 0, 6.2832); ctx.fill(); });
+  const acc = (looks[b.name] && looks[b.name].accessory) || b.acc;
+  if (acc==="bow"){
+    const bx=c[0]+R*0.55, by=c[1]-R*0.85;
+    ctx.save(); ctx.shadowColor="#ff7ab8"; ctx.shadowBlur=8; ctx.fillStyle="#ff5fa8";
+    [-1,1].forEach(sd=>{ ctx.beginPath(); ctx.moveTo(bx,by); ctx.quadraticCurveTo(bx+sd*R*0.9, by-R*0.55, bx+sd*R*0.75, by+R*0.05); ctx.quadraticCurveTo(bx+sd*R*0.5, by+R*0.35, bx, by); ctx.fill(); });
+    ctx.beginPath(); ctx.arc(bx,by,R*0.16,0,6.2832); ctx.fillStyle="#ffd1e6"; ctx.fill();
+    ctx.strokeStyle="#ff5fa8"; ctx.lineWidth=R*0.16; ctx.beginPath(); ctx.moveTo(bx,by); ctx.quadraticCurveTo(bx+R*0.5,by+R*0.6,bx+R*0.3,by+R*1.0); ctx.stroke();
+    ctx.restore();
+  } else if (acc==="glasses"){
+    ctx.strokeStyle="#1b1b24"; ctx.lineWidth=Math.max(1.2,R*0.08);
+    [-1,1].forEach(sd=>{ ctx.beginPath(); ctx.arc(c[0]+sd*R*0.3, c[1]+R*0.05, R*0.24, 0, 6.2832); ctx.stroke(); });
+    ctx.beginPath(); ctx.moveTo(c[0]-R*0.06, c[1]+R*0.03); ctx.lineTo(c[0]+R*0.06, c[1]+R*0.03); ctx.stroke();
+  } else if (acc==="antenna"){
+    ctx.strokeStyle="#dfe9f5"; ctx.lineWidth=Math.max(1.2,R*0.07);
+    ctx.beginPath(); ctx.moveTo(c[0], c[1]-R*0.95); ctx.lineTo(c[0]+R*0.1, c[1]-R*1.55); ctx.stroke();
+    const tip=[c[0]+R*0.1, c[1]-R*1.55]; glowDot(tip, R*0.5, "#9fd0ff", 0.6+0.4*Math.abs(Math.sin(t*5)));
+    ctx.fillStyle="#bfe6ff"; ctx.beginPath(); ctx.arc(tip[0],tip[1],R*0.13,0,6.2832); ctx.fill();
+  }
+  return {c, R, top: c[1]-R - (acc==="antenna"?R*0.7:acc==="bow"?R*0.5:0)};
+}
+function rr(x,y,w,h,r){ ctx.beginPath(); ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r); ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath(); }
+let BS = 1;
+function layoutBubbles(orbs){
+  BS = W < 560 ? 0.78 : 1;
+  const items = orbs.map(o=>{
+    const b=o.b, s=state[b.name], st=STATUS[s.status]||STATUS.idle;
+    ctx.font = "700 "+(12*BS)+"px "+FONT; const w1 = ctx.measureText(b.name).width + ctx.measureText(st.ja).width + 26*BS;
+    ctx.font = "500 "+(11*BS)+"px "+FONT; const w2 = ctx.measureText(s.step||"").width + 18*BS;
+    const w = Math.min(220, Math.max(w1, w2, 70)), h = 36*BS;
+    return {o, b, st, w, h, x: o.c[0]-w/2, y: o.top - h - 10};
+  });
+  items.sort((a,b)=>a.o.c[1]-b.o.c[1]);
+  const hits = (a,b)=> a.x < b.x+b.w+4 && a.x+a.w+4 > b.x && a.y < b.y+b.h+4 && a.y+a.h+4 > b.y;
+  const placed = [];
+  for (const it of items){
+    it.x = Math.max(4, Math.min(W-it.w-4, it.x));
+    const orbHit = c => orbs.some(o => c.x < o.c[0]+o.R*1.15 && c.x+c.w > o.c[0]-o.R*1.15 && c.y < o.c[1]+o.R*1.1 && c.y+c.h > o.top - 2);
+    let guard=0;
+    while (guard++<40){
+      const col = placed.find(p=>hits(it,p));
+      if (col){ it.y = col.y - it.h - 6; continue; }
+      if (W < 560){ const oc = orbs.find(o => o !== it.o && orbHit(it)); if (oc){ const ny = oc.top - 2 - it.h - 4; it.y = ny < it.y ? ny : it.y - it.h*0.5; continue; } }
+      break;
+    }
+    if (it.y < 4) {
+      it.y = 4;
+      let best = null;
+      for (let yy = 4; yy < H - it.h && best === null; yy += 6) {
+        for (let xx = 4; xx + it.w <= W - 4; xx += 6) {
+          const c = Object.assign({}, it, {x:xx, y:yy});
+          if (!placed.some(p=>hits(c,p)) && !(W < 560 && orbHit(c))) {
+            const d = Math.hypot(xx - it.x, yy - 4);
+            if (!best || d < best.d) best = {x:xx, y:yy, d};
+          }
+        }
+        if (best) break;
+      }
+      if (best) { it.x = best.x; it.y = best.y; }
+    }
+    placed.push(it);
+  }
+  return items;
+}
+function drawBubble(it){
+  const b = it.b, st = it.st, w = it.w, h = it.h; const s = state[b.name];
+  const ax = it.o.c[0], ay = it.o.top;
+  const bg = day ? "rgba(255,255,255,.95)" : "rgba(12,18,32,.92)";
+  const border = st.color;
+  const bx = Math.max(it.x+10, Math.min(it.x+w-10, ax));
+  if (it.y + h < ay - 2){ line([bx, it.y+h], [ax, ay], rgba(border,.75), 1); }
+  ctx.save(); ctx.shadowColor = "rgba(0,0,0,.5)"; ctx.shadowBlur = 8;
+  rr(it.x, it.y, w, h, 9); ctx.fillStyle = bg; ctx.fill(); ctx.restore();
+  rr(it.x, it.y, w, h, 9); ctx.strokeStyle = rgba(border, .9); ctx.lineWidth = 1.3; ctx.stroke();
+  ctx.save(); rr(it.x, it.y, w, h, 9); ctx.clip(); ctx.fillStyle = b.color; ctx.fillRect(it.x, it.y, 3.5, h); ctx.restore();
+  ctx.textAlign="left"; ctx.textBaseline="middle";
+  ctx.font = "700 "+(12*BS)+"px "+FONT; ctx.fillStyle = day?"#13202b":"#f1f6f8"; ctx.fillText(b.name, it.x+10*BS, it.y+12*BS);
+  const nw = ctx.measureText(b.name).width;
+  ctx.font = "700 "+(10*BS)+"px "+FONT;
+  const sw = ctx.measureText(st.ja).width + 10;
+  rr(it.x+(10+6)*BS+nw, it.y+5*BS, sw, 14*BS, 7); ctx.fillStyle = rgba(border,.2); ctx.fill();
+  ctx.fillStyle = border; ctx.fillText(st.ja, it.x+(10+11)*BS+nw, it.y+12.5*BS);
+  ctx.font = "500 "+(11*BS)+"px "+FONT; ctx.fillStyle = day?"#4a5a68":"#c3cfda";
+  let step = s.step||""; const maxw = w-18;
+  if (ctx.measureText(step).width > maxw){ while (step.length && ctx.measureText(step+"…").width > maxw) step = step.slice(0,-1); step += "…"; }
+  ctx.fillText(step, it.x+10*BS, it.y+26*BS);
+}
+function areaLabels(){
+  for (const [name,a] of Object.entries(AREAS)){
+    const [x,y,w,d] = a.rect;
+    const p = P(x+0.25, y+d-0.25, 0.01);
+    ctx.save(); ctx.font = "800 "+Math.max(10,SC*0.36)+"px "+FONT; ctx.textAlign="left"; ctx.textBaseline="alphabetic";
+    ctx.shadowColor=a.color; ctx.shadowBlur= day?2:10; ctx.fillStyle = day? shade(a.color,0.7) : rgba(a.color,.95);
+    const q = P(x+1.25, y+d-0.25); const ang = Math.atan2(q[1]-p[1], q[0]-p[0]);
+    ctx.translate(p[0], p[1]-3); ctx.rotate(ang); ctx.fillText(name.toUpperCase(), 0, 0); ctx.restore();
+  }
+}
+let last = performance.now(), simT = 0, paused = false;
+document.addEventListener("visibilitychange", ()=>{ paused = document.hidden; if (!paused){ last = performance.now(); requestAnimationFrame(frame); } });
+function update(dt){
+  BOTS.forEach(b=>{
+    const s = state[b.name];
+    const dx = s.tx-s.x, dy = s.ty-s.y, dist = Math.hypot(dx,dy);
+    if (dist > 0.01){ const sp = Math.min(dist, dt*1.6); s.x += dx/dist*sp; s.y += dy/dist*sp; }
+  });
+}
+function frame(now){
+  if (paused) return;
+  const dt = Math.min(0.05, (now-last)/1000); last = now; simT += dt;
+  day = theme === "day";
+  update(dt);
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+  const t = simT;
+  drawBackground(t); drawFloor(t); drawWalls(t);
+  const orbRes = [];
+  const objs = [
+    {d: 3.0, f: ()=>drawCoffee(t)},
+    {d: 4.5, f: ()=>drawHolo(t)},
+    {d: 9.0, f: ()=>drawMikuStage(t)},
+    {d: 14.0, f: ()=>drawMarket(t)},
+    {d: 14.2, f: ()=>drawEdit(t)}
+  ];
+  BOTS.forEach(b=>{ const s=state[b.name]; objs.push({d: s.x+s.y+0.3, f: ()=>{ orbRes.push(Object.assign({b}, drawOrb(b,t))); }}); });
+  objs.sort((a,b)=>a.d-b.d);
+  objs.forEach(o=>o.f());
+  areaLabels();
+  layoutBubbles(orbRes).forEach(drawBubble);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
