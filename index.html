@@ -152,7 +152,29 @@ const DEMO_EVENTS = [
   ["サイト巡回ボット","working","次の巡回ルートを確認中"]
 ];
 const params = new URLSearchParams(location.search);
-const topic = decodeURIComponent(location.hash.replace(/^#/,"")).trim();
+function decodeHashPart(s){
+  try { return decodeURIComponent(String(s)); } catch(e){ return String(s); }
+}
+function parseLiveHash(){
+  let raw = String(location.hash||"").replace(/^#/, "");
+  raw = decodeHashPart(raw).trim();
+  if (!raw) return {topic:"", token:"", authed:false};
+  const parts = raw.split("&");
+  const topic = decodeHashPart(parts[0]).trim();
+  let token = "", authed = false;
+  for (let i=1;i<parts.length;i++){
+    const p = parts[i], eq = p.indexOf("=");
+    const key = decodeHashPart(eq<0 ? p : p.slice(0,eq)).trim();
+    const val = decodeHashPart(eq<0 ? "" : p.slice(eq+1)).trim();
+    if (key === "auth"){ token = val; authed = true; }
+  }
+  return {topic, token, authed};
+}
+function bearerAuthParam(token){
+  return btoa("Bearer " + token).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+}
+const liveTarget = parseLiveHash();
+const topic = liveTarget.topic;
 const LIVE = !!topic && params.get("demo") !== "1";
 let theme = params.get("theme") === "day" ? "day" : "night";
 const state = {};
@@ -251,13 +273,31 @@ function handleMsg(o){
   if (o.usage) { usage = {total:o.usage.total_used_pct, bots:o.usage.bots||{}}; renderPanels(); }
   if (o.bot) setStatus(o.bot, o.status, o.step);
 }
-let es = null;
-if (LIVE) {
-  try {
-    es = new EventSource("https://ntfy.sh/" + encodeURIComponent(topic) + "/sse?since=all");
-    es.onmessage = ev => { try { const m = JSON.parse(ev.data); if (m.event && m.event!=="message") return; try { handleMsg(JSON.parse(m.message)); } catch(e){} } catch(e){} };
-  } catch(e){}
+let es = null, liveGen = 0, liveRetry = null;
+function liveSseUrl(){
+  const host = liveTarget.authed ? "https://miku-ntfy.tailc02999.ts.net" : "https://ntfy.sh";
+  let url = host + "/" + encodeURIComponent(topic) + "/sse?since=all";
+  if (liveTarget.authed) url += "&auth=" + encodeURIComponent(bearerAuthParam(liveTarget.token));
+  return url;
 }
+function connectLive(){
+  const gen = ++liveGen;
+  if (liveRetry){ clearTimeout(liveRetry); liveRetry = null; }
+  if (es){ try { es.close(); } catch(e){} es = null; }
+  try {
+    es = new EventSource(liveSseUrl());
+    es.onmessage = ev => { try { const m = JSON.parse(ev.data); if (m.event && m.event!=="message") return; try { handleMsg(JSON.parse(m.message)); } catch(e){} } catch(e){} };
+    es.onerror = () => {
+      if (gen !== liveGen) return;
+      if (es && es.readyState === EventSource.CLOSED){
+        liveRetry = setTimeout(()=>{ if (gen === liveGen) connectLive(); }, 10000);
+      }
+    };
+  } catch(e){
+    liveRetry = setTimeout(()=>{ if (gen === liveGen) connectLive(); }, 10000);
+  }
+}
+if (LIVE) connectLive();
 const $ = id => document.getElementById(id);
 function uiColor(hex){ if (theme!=="day") return hex; if (!hex || !hex.startsWith("#")) return hex; const n=parseInt(hex.slice(1),16); const l=(0.299*(n>>16)+0.587*((n>>8)&255)+0.114*(n&255))/255; return l>0.62 ? shade(hex,0.62) : hex; }
 function esc(s){ return String(s==null?"":s).replace(/[&<>"]/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"\u0026quot;"}[c])); }
