@@ -235,7 +235,11 @@ function initBots(){
 }
 initBots();
 function nowHM(){ const d=new Date(); return String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0"); }
-function setStatus(name, status, step){
+function hmTokyo(unixSec){
+  const ms = (typeof unixSec === "number" && unixSec > 0) ? unixSec * 1000 : Date.now();
+  return new Date(ms).toLocaleTimeString("ja-JP", {hour:"2-digit", minute:"2-digit", hour12:false, timeZone:"Asia/Tokyo"});
+}
+function setStatus(name, status, step, sentAt){
   if (!byName[name]) {
     const hue = (BOTS.length*47)%360;
     const nb = {name, color:"hsl("+hue+",80%,65%)", acc:"none", home:"Miku Stage"};
@@ -250,7 +254,7 @@ function setStatus(name, status, step){
   if (!isResting(s.status) && onBreak(name)) delete breakers[name]; // 休憩を即終了してデスクへ戻る
   const t = targetFor(byName[name]); s.tx = t[0]; s.ty = t[1];
   if (changed) {
-    activity.unshift({t: nowHM(), who:name, color:byName[name].color, st:s.status, text:s.step});
+    activity.unshift({t: LIVE ? hmTokyo(sentAt) : nowHM(), who:name, color:byName[name].color, st:s.status, text:s.step});
     if (activity.length > 16) activity.pop();
   }
   renderPanels();
@@ -265,15 +269,24 @@ if (!LIVE) {
   let k = 0;
   setInterval(()=>{ const [n,st,step] = DEMO_EVENTS[k % DEMO_EVENTS.length]; k++; setStatus(n, st, step); }, 7000);
 }
-function handleMsg(o){
+function handleMsg(o, sentAt){
   if (!o || typeof o !== "object") return;
-  if (Array.isArray(o.roster)) { o.roster.forEach(n=>{ if(!byName[n]) setStatus(n,"idle",""); }); renderPanels(); }
+  if (Array.isArray(o.roster)) { o.roster.forEach(n=>{ if(!byName[n]) setStatus(n,"idle","", sentAt); }); renderPanels(); }
   if (o.looks) Object.assign(looks, o.looks);
   if (o.groups) Object.assign(groups, o.groups);
   if (o.usage) { usage = {total:o.usage.total_used_pct, bots:o.usage.bots||{}}; renderPanels(); }
-  if (o.bot) setStatus(o.bot, o.status, o.step);
+  if (o.bot) setStatus(o.bot, o.status, o.step, sentAt);
 }
-let es = null, liveGen = 0, liveRetry = null;
+let es = null, liveGen = 0, liveRetry = null, liveResume = null;
+const seenMsg = new Set();
+function onLiveEvent(ev){
+  try {
+    const m = JSON.parse(ev.data);
+    if (m.event && m.event!=="message") return;
+    if (m.id){ if (seenMsg.has(m.id)) return; seenMsg.add(m.id); }
+    try { handleMsg(JSON.parse(m.message), m.time); } catch(e){}
+  } catch(e){}
+}
 function liveSseUrl(){
   const host = liveTarget.authed ? "https://miku-ntfy.tailc02999.ts.net" : "https://ntfy.sh";
   let url = host + "/" + encodeURIComponent(topic) + "/sse?since=all";
@@ -283,10 +296,11 @@ function liveSseUrl(){
 function connectLive(){
   const gen = ++liveGen;
   if (liveRetry){ clearTimeout(liveRetry); liveRetry = null; }
+  if (liveResume){ clearTimeout(liveResume); liveResume = null; }
   if (es){ try { es.close(); } catch(e){} es = null; }
   try {
     es = new EventSource(liveSseUrl());
-    es.onmessage = ev => { try { const m = JSON.parse(ev.data); if (m.event && m.event!=="message") return; try { handleMsg(JSON.parse(m.message)); } catch(e){} } catch(e){} };
+    es.onmessage = onLiveEvent;
     es.onerror = () => {
       if (gen !== liveGen) return;
       if (es && es.readyState === EventSource.CLOSED){
@@ -297,7 +311,16 @@ function connectLive(){
     liveRetry = setTimeout(()=>{ if (gen === liveGen) connectLive(); }, 10000);
   }
 }
-if (LIVE) connectLive();
+function scheduleLiveResume(){
+  if (!LIVE || document.hidden) return;
+  if (liveResume) clearTimeout(liveResume);
+  liveResume = setTimeout(()=>{ liveResume = null; if (!document.hidden) connectLive(); }, 400);
+}
+if (LIVE){
+  connectLive();
+  window.addEventListener("pageshow", ev => { if (ev.persisted) scheduleLiveResume(); });
+  window.addEventListener("online", scheduleLiveResume);
+}
 const $ = id => document.getElementById(id);
 function uiColor(hex){ if (theme!=="day") return hex; if (!hex || !hex.startsWith("#")) return hex; const n=parseInt(hex.slice(1),16); const l=(0.299*(n>>16)+0.587*((n>>8)&255)+0.114*(n&255))/255; return l>0.62 ? shade(hex,0.62) : hex; }
 function esc(s){ return String(s==null?"":s).replace(/[&<>"]/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"\u0026quot;"}[c])); }
@@ -768,7 +791,7 @@ function areaLabels(){
   }
 }
 let last = performance.now(), simT = 0, paused = false;
-document.addEventListener("visibilitychange", ()=>{ paused = document.hidden; if (!paused){ last = performance.now(); requestAnimationFrame(frame); } });
+document.addEventListener("visibilitychange", ()=>{ paused = document.hidden; if (!paused){ last = performance.now(); requestAnimationFrame(frame); scheduleLiveResume(); } });
 function update(dt){
   BOTS.forEach(b=>{
     const s = state[b.name];
