@@ -278,12 +278,22 @@ function handleMsg(o, sentAt){
   if (o.bot) setStatus(o.bot, o.status, o.step, sentAt);
 }
 let es = null, liveGen = 0, liveRetry = null, liveResume = null;
-const seenMsg = new Set();
+const seenMsg = new Map();
+const SEEN_KEEP_SEC = 7 * 24 * 3600, SEEN_MAX = 5000;
+function rememberMsg(id, unixSec){
+  const now = Math.floor(Date.now()/1000);
+  const t = (typeof unixSec === "number" && unixSec > 0) ? unixSec : now;
+  seenMsg.set(id, t);
+  if (seenMsg.size > SEEN_MAX){
+    for (const [k, seenAt] of seenMsg){ if (now - seenAt > SEEN_KEEP_SEC) seenMsg.delete(k); }
+    while (seenMsg.size > SEEN_MAX) seenMsg.delete(seenMsg.keys().next().value);
+  }
+}
 function onLiveEvent(ev){
   try {
     const m = JSON.parse(ev.data);
     if (m.event && m.event!=="message") return;
-    if (m.id){ if (seenMsg.has(m.id)) return; seenMsg.add(m.id); }
+    if (m.id){ if (seenMsg.has(m.id)) return; rememberMsg(m.id, m.time); }
     try { handleMsg(JSON.parse(m.message), m.time); } catch(e){}
   } catch(e){}
 }
