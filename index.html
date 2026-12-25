@@ -284,7 +284,10 @@ function rememberMsg(id, unixSec){
   const now = Math.floor(Date.now()/1000);
   const t = (typeof unixSec === "number" && unixSec > 0) ? unixSec : now;
   seenMsg.set(id, t);
-  for (const [k, seenAt] of seenMsg){ if (now - seenAt > SEEN_KEEP_SEC) seenMsg.delete(k); }
+  for (const [k, seenAt] of seenMsg){
+    if (now - seenAt <= SEEN_KEEP_SEC) break;
+    seenMsg.delete(k);
+  }
 }
 function onLiveEvent(ev){
   try {
