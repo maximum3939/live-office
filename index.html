@@ -279,15 +279,12 @@ function handleMsg(o, sentAt){
 }
 let es = null, liveGen = 0, liveRetry = null, liveResume = null;
 const seenMsg = new Map();
-const SEEN_KEEP_SEC = 7 * 24 * 3600, SEEN_MAX = 5000;
+const SEEN_KEEP_SEC = 30 * 24 * 3600;
 function rememberMsg(id, unixSec){
   const now = Math.floor(Date.now()/1000);
   const t = (typeof unixSec === "number" && unixSec > 0) ? unixSec : now;
   seenMsg.set(id, t);
-  if (seenMsg.size > SEEN_MAX){
-    for (const [k, seenAt] of seenMsg){ if (now - seenAt > SEEN_KEEP_SEC) seenMsg.delete(k); }
-    while (seenMsg.size > SEEN_MAX) seenMsg.delete(seenMsg.keys().next().value);
-  }
+  for (const [k, seenAt] of seenMsg){ if (now - seenAt > SEEN_KEEP_SEC) seenMsg.delete(k); }
 }
 function onLiveEvent(ev){
   try {
